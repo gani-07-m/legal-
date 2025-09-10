@@ -3,6 +3,7 @@ import agent as Agent
 import utils as Utils
 import embed
 import os as OS
+from dotenv import load_dotenv
 
 def create_chat(id: str):
     chat = ST.container()
@@ -30,6 +31,7 @@ def create_chat(id: str):
         ST.session_state.messages.append({"id": id, "role": "assistant", "content": assistant_response})
 
 if __name__ == "__main__":
+    load_dotenv()
     if not OS.path.exists(Utils.DB_FOLDER):
         document_name = "Artificial Intelligence Act"
         document_description = "Artificial Intelligence Act"

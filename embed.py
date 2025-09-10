@@ -1,10 +1,10 @@
 import utils as Utils
 import os as OS
+from dotenv import load_dotenv
 from tqdm import tqdm
 import requests
 import fitz  # PyMuPDF
-from chromadb.utils import embedding_functions
-import chromadb
+import google.generativeai as genai
 
 def pdf_to_text(url):
     try:
@@ -43,43 +43,21 @@ def split_text_into_sections(text, min_chars_per_section):
     return sections
 
 def embed_text_in_chromadb(text, document_name, document_description, persist_directory=Utils.DB_FOLDER):
-    # Generate embedding for the text using OpenAI embeddings
-    openai_ef = embedding_functions.OpenAIEmbeddingFunction(
-        api_key=OS.getenv("OPENAI_API_KEY"), model_name="text-embedding-ada-002")    
+    load_dotenv()
+    gemini_key = OS.getenv("GEMINI_API_KEY")
+    genai.configure(api_key=gemini_key)
+    model = genai.GenerativeModel('gemini-pro')
     documents = split_text_into_sections(text, 1000)
-    
-    ids = [str(hash(d)) for d in documents]  # Generate unique IDs for each document chunk
-
-    # Metadata for the documents
-    metadata = {
-        "name": document_name,
-        "description": document_description
-    }
-    metadatas = [metadata] * len(documents)  # Duplicate metadata for each chunk
-    
-    client = chromadb.PersistentClient(path=persist_directory)
-    collection_name = 'collection_1'
-    collection = client.get_or_create_collection(name=collection_name,embedding_function=openai_ef)
-
-    # create ids from the current count
-    count = collection.count()
-    print(f"Collection already contains {count} documents")
-    ids = [str(i) for i in range(count, count + len(documents))]
-
-    # load the documents in batches of 100
-    for i in tqdm(
-        range(0, len(documents), 100), desc="Adding documents", unit_scale=100
-    ):
-        collection.add(
-            ids=ids[i : i + 100],
-            documents=documents[i : i + 100],
-            metadatas=metadatas[i : i + 100],  # type: ignore
-        )
-
-    new_count = collection.count()
-    print(f"Added {new_count - count} documents")
+    embeddings = []
+    for doc in tqdm(documents, desc="Embedding documents"):
+        response = model.embed_content(doc)
+        embedding = response['embedding'] if 'embedding' in response else None
+        embeddings.append(embedding)
+    # Save embeddings and metadata as needed (replace ChromaDB logic with file/database storage or your own vector DB)
+    print(f"Embedded {len(embeddings)} documents with Gemini.")
    
 if __name__ == "__main__":
+    load_dotenv()
     # pdf_path = "TA-9-2024-0138_EN.pdf"
     document_name = "Artificial Intelligence Act"
     document_description = "Artificial Intelligence Act"
